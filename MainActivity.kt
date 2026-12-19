@@ -1,0 +1,114 @@
+package com.carlauncher.app
+
+import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+enum class Screen { Home, Drawer, Settings }
+
+@Immutable
+data class AppInfo(
+    val label: String,
+    val pkg: String,
+    val component: ComponentName,
+    val icon: ImageBitmap,
+)
+
+val KNOWN_NAV = listOf(
+    "com.google.android.apps.maps", "com.waze", "com.sygic.aura", "com.sygic.truck",
+    "com.here.app.maps", "app.organicmaps", "com.mapfactor.navigator", "com.tomtom.gplay.navapp",
+)
+
+class LauncherViewModel(app: Application) : AndroidViewModel(app) {
+    private val prefs = app.getSharedPreferences("launcher", Context.MODE_PRIVATE)
+
+    var apps by mutableStateOf<List<AppInfo>>(emptyList()); private set
+    var screen by mutableStateOf(Screen.Home)
+    var navPkg by mutableStateOf(prefs.getString("nav", null)); private set
+    var favs by mutableStateOf(prefs.getString("favs", "")!!.split(",").filter { it.isNotBlank() }); private set
+    var iconSize by mutableIntStateOf(prefs.getInt("icon", 88)); private set
+    var themeMode by mutableIntStateOf(prefs.getInt("theme", 0)); private set // 0 auto, 1 zi, 2 noapte
+
+    init { load() }
+
+    fun load() {
+        viewModelScope.launch(Dispatchers.Default) {
+            val ctx = getApplication<Application>()
+            val pm = ctx.packageManager
+            val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            apps = pm.queryIntentActivities(q, 0)
+                .filter { it.activityInfo.packageName != ctx.packageName }
+                .map { ri ->
+                    AppInfo(
+                        label = ri.loadLabel(pm).toString(),
+                        pkg = ri.activityInfo.packageName,
+                        component = ComponentName(ri.activityInfo.packageName, ri.activityInfo.name),
+                        icon = ri.loadIcon(pm).toBitmap(128, 128).asImageBitmap(),
+                    )
+                }
+                .distinctBy { it.pkg }
+                .sortedBy { it.label.lowercase() }
+        }
+    }
+
+    fun setNav(pkg: String) { navPkg = pkg; prefs.edit().putString("nav", pkg).apply() }
+    fun setIconSize(v: Int) { iconSize = v; prefs.edit().putInt("icon", v).apply() }
+    fun setTheme(v: Int) { themeMode = v; prefs.edit().putInt("theme", v).apply() }
+    fun toggleFav(pkg: String) {
+        favs = if (pkg in favs) favs - pkg else favs + pkg
+        prefs.edit().putString("favs", favs.joinToString(",")).apply()
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    private val vm: LauncherViewModel by viewModels()
+
+    private val pkgReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { vm.load() }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        ContextCompat.registerReceiver(
+            this, pkgReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addDataScheme("package")
+            },
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+        setContent { LauncherApp(vm) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) vm.screen = Screen.Home
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(pkgReceiver)
+        super.onDestroy()
+    }
+
+}

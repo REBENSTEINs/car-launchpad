@@ -12,13 +12,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -33,6 +35,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,8 +45,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -71,19 +73,6 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val NightScheme = darkColorScheme(
-    primary = Color(0xFF4FC3F7), onPrimary = Color.Black,
-    background = Color(0xFF0B0F14), onBackground = Color(0xFFF2F5F8),
-    surface = Color(0xFF0B0F14), onSurface = Color(0xFFF2F5F8),
-    surfaceVariant = Color(0xFF18202A), onSurfaceVariant = Color(0xFFF2F5F8),
-)
-private val DayScheme = lightColorScheme(
-    primary = Color(0xFF0277BD), onPrimary = Color.White,
-    background = Color(0xFFEFF2F6), onBackground = Color(0xFF10151B),
-    surface = Color(0xFFEFF2F6), onSurface = Color(0xFF10151B),
-    surfaceVariant = Color.White, onSurfaceVariant = Color(0xFF10151B),
-)
-
 private fun isNightHour(): Boolean = LocalTime.now().hour.let { it < 7 || it >= 19 }
 
 fun launchApp(ctx: Context, app: AppInfo) {
@@ -107,20 +96,24 @@ fun LauncherApp(vm: LauncherViewModel) {
         while (true) { value = isNightHour(); delay(60_000) }
     }
     val night = when (vm.themeMode) { 1 -> false; 2 -> true; else -> autoNight }
+    val accent = Accent.entries.getOrElse(vm.accent) { Accent.Albastru }
 
-    MaterialTheme(colorScheme = if (night) NightScheme else DayScheme) {
+    LauncherTheme(night = night, accent = accent) {
         BackHandler(enabled = vm.screen != Screen.Home) { vm.screen = Screen.Home }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            // Layout proiectat pentru 600dp înălțime; se scalează automat pe orice ecran
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val fs = LocalDensity.current.fontScale
-                val d = Density(constraints.maxHeight / 600f, fs)
-                CompositionLocalProvider(LocalDensity provides d) {
-                    Crossfade(targetState = vm.screen, animationSpec = tween(160), label = "screen") { s ->
-                        when (s) {
-                            Screen.Home -> HomeScreen(vm)
-                            Screen.Drawer -> DrawerScreen(vm)
-                            Screen.Settings -> SettingsScreen(vm)
+        val p = LocalPalette.current
+        Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = p.text) {
+            AppBackground {
+                // Layout proiectat pentru 600dp înălțime; se scalează automat pe orice ecran
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val fs = LocalDensity.current.fontScale
+                    val d = Density(constraints.maxHeight / 600f, fs)
+                    CompositionLocalProvider(LocalDensity provides d) {
+                        Crossfade(targetState = vm.screen, animationSpec = tween(160), label = "screen") { s ->
+                            when (s) {
+                                Screen.Home -> HomeScreen(vm)
+                                Screen.Drawer -> DrawerScreen(vm)
+                                Screen.Settings -> SettingsScreen(vm)
+                            }
                         }
                     }
                 }
@@ -130,69 +123,99 @@ fun LauncherApp(vm: LauncherViewModel) {
 }
 
 @Composable
-fun Tile(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    Surface(
-        onClick = onClick, modifier = modifier,
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    ) {
-        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center, content = content)
+private fun AppLabel(a: AppInfo, size: Int) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(a.icon, null, Modifier.size(size.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        repeat(count) { i ->
+            Box(
+                Modifier
+                    .size(if (i == current) 10.dp else 8.dp)
+                    .clip(CircleShape)
+                    .background(if (i == current) p.accent else p.textDim.copy(alpha = 0.5f))
+            )
+        }
     }
 }
 
 @Composable
 fun HomeScreen(vm: LauncherViewModel) {
+    val pager = rememberPagerState { 2 }
+    Box(Modifier.fillMaxSize()) {
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+            if (page == 0) DashboardPage(vm) else ShortcutsPage(vm)
+        }
+        PageDots(
+            count = 2,
+            current = pager.currentPage,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+        )
+    }
+}
+
+@Composable
+fun DashboardPage(vm: LauncherViewModel) {
     val ctx = LocalContext.current
+    val p = LocalPalette.current
     val nav = remember(vm.apps, vm.navPkg) {
         vm.apps.firstOrNull { it.pkg == vm.navPkg } ?: vm.apps.firstOrNull { it.pkg in KNOWN_NAV }
     }
-    val favApps = remember(vm.apps, vm.favs) { vm.favs.mapNotNull { p -> vm.apps.firstOrNull { it.pkg == p } } }
+    val favApps = remember(vm.apps, vm.favs) { vm.favs.mapNotNull { f -> vm.apps.firstOrNull { it.pkg == f } } }
 
-    Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(Modifier.weight(1.7f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Tile(
+    Row(
+        Modifier.fillMaxSize().padding(start = Dim.pad, end = Dim.pad, top = Dim.pad, bottom = 30.dp),
+        horizontalArrangement = Arrangement.spacedBy(Dim.gap),
+    ) {
+        Column(Modifier.weight(1.7f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.gap)) {
+            GlassTile(
                 onClick = { if (nav != null) launchApp(ctx, nav) else vm.screen = Screen.Settings },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
+                highlight = true,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                     if (nav != null) Image(nav.icon, null, Modifier.size(112.dp))
                     Column {
                         Text("Navigație", fontSize = 44.sp, fontWeight = FontWeight.Bold)
-                        Text(nav?.label ?: "Alege aplicația în Setări", fontSize = 20.sp)
+                        Text(nav?.label ?: "Alege aplicația în Setări", fontSize = 20.sp, color = p.textDim)
                     }
                 }
             }
             Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (favApps.isEmpty()) {
-                    Tile({ vm.screen = Screen.Drawer }, Modifier.fillMaxSize()) {
+                    GlassTile({ vm.screen = Screen.Drawer }, Modifier.fillMaxSize()) {
                         Text(
                             "Ține apăsat pe o aplicație din listă ca s-o adaugi aici",
-                            fontSize = 20.sp, textAlign = TextAlign.Center,
+                            fontSize = 20.sp, textAlign = TextAlign.Center, color = p.textDim,
                         )
                     }
                 } else favApps.take(5).forEach { a ->
-                    Tile({ launchApp(ctx, a) }, Modifier.weight(1f).fillMaxHeight()) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Image(a.icon, null, Modifier.size(vm.iconSize.coerceAtMost(88).dp))
-                            Spacer(Modifier.height(8.dp))
-                            Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+                    GlassTile(
+                        onClick = { launchApp(ctx, a) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        onLongClick = { vm.toggleFav(a.pkg) },
+                    ) { AppLabel(a, vm.iconSize.coerceAtMost(88)) }
                 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.gap)) {
             ClockBlock(Modifier.weight(1f).fillMaxWidth())
             MediaCard(Modifier.fillMaxWidth().height(130.dp))
             Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Tile({ vm.screen = Screen.Drawer }, Modifier.weight(1f).fillMaxHeight()) {
+                GlassTile({ vm.screen = Screen.Drawer }, Modifier.weight(1f).fillMaxHeight()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        DotsIcon(MaterialTheme.colorScheme.primary, Modifier.size(34.dp))
+                        DotsIcon(p.accent, Modifier.size(34.dp))
                         Text("Aplicații", fontSize = 22.sp, fontWeight = FontWeight.Medium)
                     }
                 }
-                Tile({ vm.screen = Screen.Settings }, Modifier.weight(1f).fillMaxHeight()) {
+                GlassTile({ vm.screen = Screen.Settings }, Modifier.weight(1f).fillMaxHeight()) {
                     Text("Setări", fontSize = 22.sp, fontWeight = FontWeight.Medium)
                 }
             }
@@ -201,7 +224,38 @@ fun HomeScreen(vm: LauncherViewModel) {
 }
 
 @Composable
+fun ShortcutsPage(vm: LauncherViewModel) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    val favApps = remember(vm.apps, vm.favs) { vm.favs.mapNotNull { f -> vm.apps.firstOrNull { it.pkg == f } } }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(4),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = Dim.pad, end = Dim.pad, top = Dim.pad, bottom = 36.dp),
+        horizontalArrangement = Arrangement.spacedBy(Dim.gap),
+        verticalArrangement = Arrangement.spacedBy(Dim.gap),
+    ) {
+        items(favApps, key = { it.pkg }) { a ->
+            GlassTile(
+                onClick = { launchApp(ctx, a) },
+                modifier = Modifier.fillMaxWidth().height(170.dp),
+                onLongClick = { vm.toggleFav(a.pkg) },
+            ) { AppLabel(a, vm.iconSize) }
+        }
+        item(key = "add") {
+            GlassTile({ vm.screen = Screen.Drawer }, Modifier.fillMaxWidth().height(170.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("+", fontSize = 56.sp, color = p.accent)
+                    Text("Adaugă", fontSize = 16.sp, color = p.textDim)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun ClockBlock(modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
     val now by produceState(LocalDateTime.now()) {
         while (true) {
             value = LocalDateTime.now()
@@ -209,22 +263,25 @@ fun ClockBlock(modifier: Modifier = Modifier) {
         }
     }
     Column(modifier, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), fontSize = 92.sp, fontWeight = FontWeight.Bold)
-        Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())), fontSize = 22.sp)
+        Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), fontSize = 96.sp, fontWeight = FontWeight.Light)
+        Text(
+            now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())),
+            fontSize = 22.sp, color = p.textDim,
+        )
     }
 }
 
 @Composable
 fun MediaCard(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
+    val p = LocalPalette.current
     val am = remember { ctx.getSystemService(AudioManager::class.java) }
     val playing by produceState(false) { while (true) { value = am.isMusicActive; delay(1500) } }
-    val tint = MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(modifier, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+    GlassPanel(modifier) {
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            MediaBtn(0, false, tint) { mediaKey(am, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
-            MediaBtn(1, playing, MaterialTheme.colorScheme.primary) { mediaKey(am, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
-            MediaBtn(2, false, tint) { mediaKey(am, KeyEvent.KEYCODE_MEDIA_NEXT) }
+            MediaBtn(0, false, p.text) { mediaKey(am, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
+            MediaBtn(1, playing, p.accent) { mediaKey(am, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
+            MediaBtn(2, false, p.text) { mediaKey(am, KeyEvent.KEYCODE_MEDIA_NEXT) }
         }
     }
 }
@@ -260,7 +317,7 @@ private fun DotsIcon(color: Color, modifier: Modifier = Modifier) {
 
 @Composable
 private fun BackTile(vm: LauncherViewModel) {
-    Tile({ vm.screen = Screen.Home }, Modifier.width(150.dp).height(68.dp)) {
+    GlassTile({ vm.screen = Screen.Home }, Modifier.width(150.dp).height(68.dp)) {
         Text("‹ Înapoi", fontSize = 22.sp, fontWeight = FontWeight.Medium)
     }
 }
@@ -268,18 +325,21 @@ private fun BackTile(vm: LauncherViewModel) {
 @Composable
 fun DrawerScreen(vm: LauncherViewModel) {
     val ctx = LocalContext.current
+    val p = LocalPalette.current
     var q by remember { mutableStateOf("") }
     val list = remember(vm.apps, q) { if (q.isBlank()) vm.apps else vm.apps.filter { it.label.contains(q, true) } }
-    Column(Modifier.fillMaxSize().padding(24.dp)) {
+    Column(Modifier.fillMaxSize().padding(Dim.pad)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             BackTile(vm)
             OutlinedTextField(
                 value = q, onValueChange = { q = it }, singleLine = true,
-                placeholder = { Text("Caută aplicație") }, modifier = Modifier.weight(1f),
+                placeholder = { Text("Caută aplicație") },
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.weight(1f),
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text("Ține apăsat pe o aplicație = favorită ★", fontSize = 14.sp)
+        Text("Ține apăsat pe o aplicație = favorită ★", fontSize = 14.sp, color = p.textDim)
         Spacer(Modifier.height(8.dp))
         LazyVerticalGrid(
             columns = GridCells.Adaptive((vm.iconSize + 56).dp),
@@ -292,12 +352,8 @@ fun DrawerScreen(vm: LauncherViewModel) {
                         .padding(10.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(a.icon, null, Modifier.size(vm.iconSize.dp))
-                        Spacer(Modifier.height(6.dp))
-                        Text(a.label, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (a.pkg in vm.favs) Text("★", color = MaterialTheme.colorScheme.primary, fontSize = 22.sp, modifier = Modifier.align(Alignment.TopEnd))
+                    AppLabel(a, vm.iconSize)
+                    if (a.pkg in vm.favs) Text("★", color = p.accent, fontSize = 22.sp, modifier = Modifier.align(Alignment.TopEnd))
                 }
             }
         }
@@ -305,39 +361,63 @@ fun DrawerScreen(vm: LauncherViewModel) {
 }
 
 @Composable
+private fun SectionTitle(text: String) {
+    Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+}
+
+@Composable
 fun SettingsScreen(vm: LauncherViewModel) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxSize().padding(Dim.pad), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         BackTile(vm)
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Mărime pictograme", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf("Mică" to 72, "Medie" to 88, "Mare" to 108).forEach { (n, v) ->
-                        FilterChip(vm.iconSize == v, { vm.changeIconSize(v) }, { Text(n, fontSize = 18.sp) })
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.gap)) {
+            GlassPanel(Modifier.weight(1f).fillMaxHeight()) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    SectionTitle("Culoare accent")
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Accent.entries.forEachIndexed { i, a ->
+                            Box(
+                                Modifier
+                                    .size(54.dp)
+                                    .clip(CircleShape)
+                                    .background(a.color)
+                                    .then(if (vm.accent == i) Modifier.border(4.dp, p.text, CircleShape) else Modifier)
+                                    .clickable { vm.changeAccent(i) }
+                            )
+                        }
                     }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Temă", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf("Auto (zi/noapte)" to 0, "Zi" to 1, "Noapte" to 2).forEach { (n, v) ->
-                        FilterChip(vm.themeMode == v, { vm.setTheme(v) }, { Text(n, fontSize = 18.sp) })
+                    Spacer(Modifier.height(6.dp))
+                    SectionTitle("Mărime pictograme")
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        listOf("Mică" to 72, "Medie" to 88, "Mare" to 108).forEach { (n, v) ->
+                            FilterChip(vm.iconSize == v, { vm.changeIconSize(v) }, { Text(n, fontSize = 18.sp) })
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    SectionTitle("Temă")
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        listOf("Auto" to 0, "Zi" to 1, "Noapte" to 2).forEach { (n, v) ->
+                            FilterChip(vm.themeMode == v, { vm.setTheme(v) }, { Text(n, fontSize = 18.sp) })
+                        }
                     }
                 }
             }
-            Column(Modifier.weight(1f)) {
-                Text("Aplicația de navigație", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(vm.apps, key = { it.pkg }) { a ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                .clickable { vm.setNav(a.pkg) }.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            Image(a.icon, null, Modifier.size(44.dp))
-                            Text(a.label, fontSize = 20.sp, modifier = Modifier.weight(1f))
-                            if (a.pkg == vm.navPkg) Text("✓", color = MaterialTheme.colorScheme.primary, fontSize = 26.sp)
+            GlassPanel(Modifier.weight(1f).fillMaxHeight()) {
+                Column(Modifier.fillMaxSize()) {
+                    SectionTitle("Aplicația de navigație")
+                    Spacer(Modifier.height(8.dp))
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        items(vm.apps, key = { it.pkg }) { a ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                    .clickable { vm.setNav(a.pkg) }.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                Image(a.icon, null, Modifier.size(44.dp))
+                                Text(a.label, fontSize = 20.sp, modifier = Modifier.weight(1f))
+                                if (a.pkg == vm.navPkg) Text("✓", color = p.accent, fontSize = 26.sp)
+                            }
                         }
                     }
                 }

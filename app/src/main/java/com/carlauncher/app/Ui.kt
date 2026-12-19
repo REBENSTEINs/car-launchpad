@@ -313,7 +313,7 @@ fun SettingsScreen(vm: LauncherViewModel) {
                 Text("Mărime pictograme", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     listOf("Mică" to 72, "Medie" to 88, "Mare" to 108).forEach { (n, v) ->
-                        FilterChip(vm.iconSize == v, { vm.setIconSize(v) }, { Text(n, fontSize = 18.sp) })
+                        FilterChip(vm.iconSize == v, { vm.changeIconSize(v) }, { Text(n, fontSize = 18.sp) })
                     }
                 }
                 Spacer(Modifier.height(12.dp))

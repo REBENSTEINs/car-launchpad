@@ -48,6 +48,7 @@ enum class Accent(val label: String, val color: Color) {
     Rosu("Roșu", Color(0xFFFF6B6B)),
     Violet("Violet", Color(0xFFB388FF)),
     Roz("Roz", Color(0xFFFF80AB)),
+    Gri("Gri", Color(0xFFCFD8DC)),
 }
 
 @Immutable

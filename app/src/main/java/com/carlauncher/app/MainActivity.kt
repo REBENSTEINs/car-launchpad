@@ -72,7 +72,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setNav(pkg: String) { navPkg = pkg; prefs.edit().putString("nav", pkg).apply() }
-    fun setIconSize(v: Int) { iconSize = v; prefs.edit().putInt("icon", v).apply() }
+    fun changeIconSize(v: Int) { iconSize = v; prefs.edit().putInt("icon", v).apply() }
     fun setTheme(v: Int) { themeMode = v; prefs.edit().putInt("theme", v).apply() }
     fun toggleFav(pkg: String) {
         favs = if (pkg in favs) favs - pkg else favs + pkg

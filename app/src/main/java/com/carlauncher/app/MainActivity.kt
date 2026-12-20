@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Cfg.init(applicationContext)
+        Pages.init(applicationContext)
         Live.init(applicationContext)
         Cfg.onPickImage = { imagePicker.launch("image/*") }
         media = MediaWatcher(this)
@@ -142,6 +143,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         media.stop()
         Cfg.writeNow()
+        Pages.writeNow()
         Live.saveTrip()
         super.onStop()
     }

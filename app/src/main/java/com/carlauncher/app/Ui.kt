@@ -93,7 +93,12 @@ private fun mediaKey(am: AudioManager, code: Int) {
 @Composable
 fun LauncherApp(vm: LauncherViewModel) {
     val autoNight by produceState(isNightHour()) {
-        while (true) { value = isNightHour(); delay(60_000) }
+        while (true) {
+            val la = Live.lastLat
+            val lo = Live.lastLon
+            value = if (la != null && lo != null) Sun.isNight(la, lo) else isNightHour()
+            delay(60_000)
+        }
     }
     val night = when (vm.themeMode) { 1 -> false; 2 -> true; else -> autoNight }
     val accent = Accent.entries.getOrElse(vm.accent) { Accent.Albastru }

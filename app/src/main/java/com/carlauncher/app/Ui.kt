@@ -146,94 +146,81 @@ fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
 
 @Composable
 fun HomeScreen(vm: LauncherViewModel) {
-    val pager = rememberPagerState { 3 }
-    Box(Modifier.fillMaxSize()) {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-            when (page) {
-                0 -> DashboardPage(vm)
-                1 -> DrivePage()
-                else -> ShortcutsPage(vm)
-            }
+    val pager = rememberPagerState { Pages.pages.size }
+    Column(Modifier.fillMaxSize()) {
+        if (Pages.editing) EditToolbar(pager, vm)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = !Pages.dragging,
+            ) { page -> PageGrid(vm, page) }
+            PageDots(
+                count = Pages.pages.size,
+                current = pager.currentPage,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+            )
         }
-        PageDots(
-            count = 3,
-            current = pager.currentPage,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
-        )
     }
 }
 
 @Composable
-fun DashboardPage(vm: LauncherViewModel) {
+fun NavTile(vm: LauncherViewModel) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val nav = remember(vm.apps, vm.navPkg) {
         vm.apps.firstOrNull { it.pkg == vm.navPkg } ?: vm.apps.firstOrNull { it.pkg in KNOWN_NAV }
     }
-    val favApps = remember(vm.apps, vm.favs) { vm.favs.mapNotNull { f -> vm.apps.firstOrNull { it.pkg == f } } }
-
-    Row(
-        Modifier.fillMaxSize().padding(start = Dim.pad, end = Dim.pad, top = Dim.pad, bottom = 30.dp),
-        horizontalArrangement = Arrangement.spacedBy(Dim.gap),
+    GlassTile(
+        onClick = { if (nav != null) launchApp(ctx, nav) else vm.screen = Screen.Settings },
+        modifier = Modifier.fillMaxSize(),
+        highlight = true,
     ) {
-        Column(Modifier.weight(1.7f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.gap)) {
-            GlassTile(
-                onClick = { if (nav != null) launchApp(ctx, nav) else vm.screen = Screen.Settings },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                highlight = true,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                    if (nav != null) Image(nav.icon, null, Modifier.size(112.dp))
-                    Column {
-                        Text("Navigație", fontSize = 44.sp, fontWeight = FontWeight.Bold)
-                        Text(nav?.label ?: "Alege aplicația în Setări", fontSize = 20.sp, color = p.textDim)
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (favApps.isEmpty()) {
-                    GlassTile({ vm.screen = Screen.Drawer }, Modifier.fillMaxSize()) {
-                        Text(
-                            "Ține apăsat pe o aplicație din listă ca s-o adaugi aici",
-                            fontSize = 20.sp, textAlign = TextAlign.Center, color = p.textDim,
-                        )
-                    }
-                } else favApps.take(5).forEach { a ->
-                    GlassTile(
-                        onClick = { launchApp(ctx, a) },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        onLongClick = { vm.toggleFav(a.pkg) },
-                    ) { AppLabel(a, vm.iconSize.coerceAtMost(88)) }
-                }
-            }
-        }
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.gap)) {
-            ClockBlock(Modifier.weight(1f).fillMaxWidth())
-            MediaPanel(Modifier.fillMaxWidth().height(170.dp))
-            Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                GlassTile({ vm.screen = Screen.Drawer }, Modifier.weight(1f).fillMaxHeight()) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        DotsIcon(p.accent, Modifier.size(34.dp))
-                        Text("Aplicații", fontSize = 22.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-                GlassTile({ vm.screen = Screen.Settings }, Modifier.weight(1f).fillMaxHeight()) {
-                    Text("Setări", fontSize = 22.sp, fontWeight = FontWeight.Medium)
-                }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            if (nav != null) Image(nav.icon, null, Modifier.size(112.dp))
+            Column {
+                Text("Navigație", fontSize = 44.sp, fontWeight = FontWeight.Bold)
+                Text(nav?.label ?: "Alege aplicația în Setări", fontSize = 20.sp, color = p.textDim)
             }
         }
     }
 }
 
 @Composable
-fun ShortcutsPage(vm: LauncherViewModel) {
+fun FavStrip(vm: LauncherViewModel) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    val favApps = remember(vm.apps, vm.favs) { vm.favs.mapNotNull { f -> vm.apps.firstOrNull { it.pkg == f } } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sz = minOf(vm.iconSize, 88, (maxHeight.value - 70f).toInt()).coerceAtLeast(24)
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (favApps.isEmpty()) {
+                GlassTile({ vm.screen = Screen.Drawer }, Modifier.fillMaxSize()) {
+                    Text(
+                        "Ține apăsat pe o aplicație din listă ca s-o adaugi aici",
+                        fontSize = 20.sp, textAlign = TextAlign.Center, color = p.textDim,
+                    )
+                }
+            } else favApps.take(5).forEach { a ->
+                GlassTile(
+                    onClick = { launchApp(ctx, a) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onLongClick = { vm.toggleFav(a.pkg) },
+                ) { AppLabel(a, sz) }
+            }
+        }
+    }
+}
+
+@Composable
+fun FavGrid(vm: LauncherViewModel) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val favApps = remember(vm.apps, vm.favs) { vm.favs.mapNotNull { f -> vm.apps.firstOrNull { it.pkg == f } } }
     LazyVerticalGrid(
         columns = GridCells.Fixed(4),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = Dim.pad, end = Dim.pad, top = Dim.pad, bottom = 36.dp),
+        contentPadding = PaddingValues(bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(Dim.gap),
         verticalArrangement = Arrangement.spacedBy(Dim.gap),
     ) {
@@ -251,6 +238,36 @@ fun ShortcutsPage(vm: LauncherViewModel) {
                     Text("Adaugă", fontSize = 16.sp, color = p.textDim)
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun AppsTile(vm: LauncherViewModel) {
+    val p = LocalPalette.current
+    GlassTile({ vm.screen = Screen.Drawer }, Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            DotsIcon(p.accent, Modifier.size(34.dp))
+            Text("Aplicații", fontSize = 22.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+fun SettingsTile(vm: LauncherViewModel) {
+    GlassTile({ vm.screen = Screen.Settings }, Modifier.fillMaxSize()) {
+        Text("Setări", fontSize = 22.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+fun AppTile(vm: LauncherViewModel, pkg: String) {
+    val ctx = LocalContext.current
+    val app = remember(vm.apps, pkg) { vm.apps.firstOrNull { it.pkg == pkg } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sz = minOf(vm.iconSize, (maxHeight.value - 70f).toInt()).coerceAtLeast(24)
+        GlassTile({ app?.let { launchApp(ctx, it) } }, Modifier.fillMaxSize()) {
+            if (app != null) AppLabel(app, sz) else Text("Aplicație lipsă", fontSize = 16.sp)
         }
     }
 }

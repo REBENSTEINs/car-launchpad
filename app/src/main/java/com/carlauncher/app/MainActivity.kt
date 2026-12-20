@@ -76,9 +76,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setNav(pkg: String) { navPkg = pkg; prefs.edit().putString("nav", pkg).apply() }
-    fun changeIconSize(v: Int) { iconSize = v; prefs.edit().putInt("icon", v).apply() }
-    fun changeAccent(i: Int) { accent = i; prefs.edit().putInt("accent", i).apply() }
-    fun setTheme(v: Int) { themeMode = v; prefs.edit().putInt("theme", v).apply() }
+    fun changeIconSize(v: Int) { Cfg.update { copy(iconSize = v) } }
+    fun changeAccent(i: Int) { Cfg.update { copy(accent = i, customAccent = 0) } }
+    fun setTheme(v: Int) { Cfg.update { copy(themeMode = v) } }
     fun toggleFav(pkg: String) {
         favs = if (pkg in favs) favs - pkg else favs + pkg
         prefs.edit().putString("favs", favs.joinToString(",")).apply()
@@ -100,10 +100,15 @@ class MainActivity : ComponentActivity() {
         Live.locationGranted = ok
         if (ok) startTracker()
     }
+        private val imagePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) Cfg.importImage(applicationContext, uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Cfg.init(applicationContext)
         Live.init(applicationContext)
+        Cfg.onPickImage = { imagePicker.launch("image/*") }
         media = MediaWatcher(this)
         Live.onRequestLocation = { requestLocation() }
         ContextCompat.registerReceiver(
@@ -136,6 +141,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         media.stop()
+        Cfg.writeNow()
         Live.saveTrip()
         super.onStop()
     }
@@ -146,6 +152,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        Cfg.onPickImage = null
         Live.onRequestLocation = null
         unregisterReceiver(pkgReceiver)
         super.onDestroy()

@@ -120,42 +120,7 @@ private fun mediaKey(am: AudioManager, code: Int) {
     am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
 }
 
-@Composable
-fun LauncherApp(vm: LauncherViewModel) {
-    val autoNight by produceState(isNightHour()) {
-        while (true) {
-            val la = Live.lastLat
-            val lo = Live.lastLon
-            value = if (la != null && lo != null) Sun.isNight(la, lo) else isNightHour()
-            delay(60_000)
-        }
-    }
-    val night = when (vm.themeMode) { 1 -> false; 2 -> true; else -> autoNight }
-    val accent = Accent.entries.getOrElse(vm.accent) { Accent.Albastru }
 
-    LauncherTheme(night = night, accent = accent) {
-        BackHandler(enabled = vm.screen != Screen.Home) { vm.screen = Screen.Home }
-        val p = LocalPalette.current
-        Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = p.text) {
-            AppBackground {
-                // Layout proiectat pentru 600dp înălțime; se scalează automat pe orice ecran
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val fs = LocalDensity.current.fontScale
-                    val d = Density(constraints.maxHeight / 600f, fs)
-                    CompositionLocalProvider(LocalDensity provides d) {
-                        Crossfade(targetState = vm.screen, animationSpec = tween(160), label = "screen") { s ->
-                            when (s) {
-                                Screen.Home -> HomeScreen(vm)
-                                Screen.Drawer -> DrawerScreen(vm)
-                                Screen.Settings -> SettingsScreen(vm)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun AppLabel(a: AppInfo, size: Int) {

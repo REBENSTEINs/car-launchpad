@@ -1,14 +1,17 @@
 package com.carlauncher.app
 
+import android.Manifest
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -48,6 +51,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var favs by mutableStateOf(prefs.getString("favs", "")!!.split(",").filter { it.isNotBlank() }); private set
     var iconSize by mutableIntStateOf(prefs.getInt("icon", 88)); private set
     var themeMode by mutableIntStateOf(prefs.getInt("theme", 0)); private set // 0 auto, 1 zi, 2 noapte
+    var accent by mutableIntStateOf(prefs.getInt("accent", 0)); private set
 
     init { load() }
 
@@ -73,8 +77,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setNav(pkg: String) { navPkg = pkg; prefs.edit().putString("nav", pkg).apply() }
     fun changeIconSize(v: Int) { iconSize = v; prefs.edit().putInt("icon", v).apply() }
-
-    var accent by mutableIntStateOf(prefs.getInt("accent", 0)); private set
     fun changeAccent(i: Int) { accent = i; prefs.edit().putInt("accent", i).apply() }
     fun setTheme(v: Int) { themeMode = v; prefs.edit().putInt("theme", v).apply() }
     fun toggleFav(pkg: String) {
@@ -85,13 +87,25 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
 class MainActivity : ComponentActivity() {
     private val vm: LauncherViewModel by viewModels()
+    private lateinit var media: MediaWatcher
 
     private val pkgReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) { vm.load() }
     }
 
+    private val locationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val ok = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        Live.locationGranted = ok
+        if (ok) startTracker()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Live.init(applicationContext)
+        media = MediaWatcher(this)
+        Live.onRequestLocation = { requestLocation() }
         ContextCompat.registerReceiver(
             this, pkgReceiver,
             IntentFilter().apply {
@@ -104,14 +118,52 @@ class MainActivity : ComponentActivity() {
         setContent { LauncherApp(vm) }
     }
 
+    override fun onStart() {
+        super.onStart()
+        val ok = hasLocation()
+        Live.locationGranted = ok
+        if (ok) {
+            startTracker()
+        } else {
+            val prefs = getSharedPreferences("launcher", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("loc_asked", false)) {
+                prefs.edit().putBoolean("loc_asked", true).apply()
+                requestLocation()
+            }
+        }
+        media.start()
+    }
+
+    override fun onStop() {
+        media.stop()
+        Live.saveTrip()
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) vm.screen = Screen.Home
     }
 
     override fun onDestroy() {
+        Live.onRequestLocation = null
         unregisterReceiver(pkgReceiver)
         super.onDestroy()
     }
 
+    private fun hasLocation(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun requestLocation() {
+        locationPermission.launch(
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        )
+    }
+
+    private fun startTracker() {
+        try {
+            ContextCompat.startForegroundService(this, Intent(this, TrackerService::class.java))
+        } catch (_: Exception) { }
+    }
 }

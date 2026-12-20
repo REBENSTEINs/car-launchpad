@@ -75,14 +75,44 @@ import java.util.Locale
 
 private fun isNightHour(): Boolean = LocalTime.now().hour.let { it < 7 || it >= 19 }
 
-fun launchApp(ctx: Context, app: AppInfo) {
-    try {
-        ctx.startActivity(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                .setComponent(app.component)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        )
-    } catch (_: Exception) { }
+@Composable
+fun LauncherApp(vm: LauncherViewModel) {
+    val cfg = Cfg.theme
+    val autoNight by produceState(isNightHour()) {
+        while (true) {
+            val la = Live.lastLat
+            val lo = Live.lastLon
+            value = if (la != null && lo != null) Sun.isNight(la, lo) else isNightHour()
+            delay(60_000)
+        }
+    }
+    val night = when (cfg.themeMode) { 1 -> false; 2 -> true; else -> autoNight }
+
+    LauncherTheme(night = night, cfg = cfg) {
+        BackHandler(enabled = vm.screen != Screen.Home) {
+            vm.screen = if (vm.screen == Screen.Theme) Screen.Settings else Screen.Home
+        }
+        val p = LocalPalette.current
+        Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = p.text) {
+            AppBackground {
+                // Layout proiectat pentru 600dp înălțime; se scalează automat pe orice ecran
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val fs = LocalDensity.current.fontScale * cfg.textScale
+                    val d = Density(constraints.maxHeight / 600f, fs)
+                    CompositionLocalProvider(LocalDensity provides d) {
+                        Crossfade(targetState = vm.screen, animationSpec = tween(160), label = "screen") { s ->
+                            when (s) {
+                                Screen.Home -> HomeScreen(vm)
+                                Screen.Drawer -> DrawerScreen(vm)
+                                Screen.Settings -> SettingsScreen(vm)
+                                Screen.Theme -> ThemeEditorScreen(vm)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun mediaKey(am: AudioManager, code: Int) {

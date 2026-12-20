@@ -97,6 +97,7 @@ fun LauncherApp(vm: LauncherViewModel) {
         BackHandler(enabled = vm.screen != Screen.Home) {
             vm.screen = if (vm.screen == Screen.Theme) Screen.Settings else Screen.Home
         }
+        BackHandler(enabled = Pages.editing) { Pages.editing = false }
         val p = LocalPalette.current
         Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = p.text) {
             AppBackground {
@@ -356,7 +357,10 @@ fun SettingsScreen(vm: LauncherViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             BackTile(vm)
             GlassTile({ vm.screen = Screen.Theme }, Modifier.width(260.dp).height(68.dp), highlight = true) {
-                Text("Aspect și teme", fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                                Text("Aspect și teme", fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            }
+            GlassTile({ Pages.editing = true; vm.screen = Screen.Home }, Modifier.width(260.dp).height(68.dp)) {
+                Text("Editează ecranul", fontSize = 22.sp, fontWeight = FontWeight.Medium)
             }
         }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.gap)) {

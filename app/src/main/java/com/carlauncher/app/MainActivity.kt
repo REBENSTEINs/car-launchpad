@@ -49,9 +49,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     var screen by mutableStateOf(Screen.Home)
     var navPkg by mutableStateOf(prefs.getString("nav", null)); private set
     var favs by mutableStateOf(prefs.getString("favs", "")!!.split(",").filter { it.isNotBlank() }); private set
-    var iconSize by mutableIntStateOf(prefs.getInt("icon", 88)); private set
-    var themeMode by mutableIntStateOf(prefs.getInt("theme", 0)); private set // 0 auto, 1 zi, 2 noapte
-    var accent by mutableIntStateOf(prefs.getInt("accent", 0)); private set
+    val iconSize: Int get() = Cfg.theme.iconSize
+    val themeMode: Int get() = Cfg.theme.themeMode
+    val accent: Int get() = Cfg.theme.accent
 
     init { load() }
 

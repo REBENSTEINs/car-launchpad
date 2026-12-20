@@ -216,7 +216,7 @@ fun DashboardPage(vm: LauncherViewModel) {
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Dim.gap)) {
             ClockBlock(Modifier.weight(1f).fillMaxWidth())
-            MediaCard(Modifier.fillMaxWidth().height(130.dp))
+            MediaPanel(Modifier.fillMaxWidth().height(170.dp))
             Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 GlassTile({ vm.screen = Screen.Drawer }, Modifier.weight(1f).fillMaxHeight()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -383,11 +383,11 @@ fun SettingsScreen(vm: LauncherViewModel) {
             GlassPanel(Modifier.weight(1f).fillMaxHeight()) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     SectionTitle("Culoare accent")
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Accent.entries.forEachIndexed { i, a ->
                             Box(
                                 Modifier
-                                    .size(54.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
                                     .background(a.color)
                                     .then(if (vm.accent == i) Modifier.border(4.dp, p.text, CircleShape) else Modifier)

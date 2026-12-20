@@ -408,7 +408,12 @@ private fun SectionTitle(text: String) {
 fun SettingsScreen(vm: LauncherViewModel) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().padding(Dim.pad), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        BackTile(vm)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            BackTile(vm)
+            GlassTile({ vm.screen = Screen.Theme }, Modifier.width(260.dp).height(68.dp), highlight = true) {
+                Text("Aspect și teme", fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            }
+        }
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dim.gap)) {
             GlassPanel(Modifier.weight(1f).fillMaxHeight()) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {

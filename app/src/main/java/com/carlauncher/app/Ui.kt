@@ -163,7 +163,7 @@ fun HomeScreen(vm: LauncherViewModel) {
             }
         }
         PageDots(
-            count = 2,
+            count = 3,
             current = pager.currentPage,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
         )

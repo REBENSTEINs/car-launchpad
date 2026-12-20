@@ -27,7 +27,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-enum class Screen { Home, Drawer, Settings }
+enum class Screen { Home, Drawer, Settings, Theme }
 
 @Immutable
 data class AppInfo(

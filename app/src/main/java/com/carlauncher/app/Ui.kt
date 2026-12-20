@@ -153,10 +153,14 @@ fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
 
 @Composable
 fun HomeScreen(vm: LauncherViewModel) {
-    val pager = rememberPagerState { 2 }
+    val pager = rememberPagerState { 3 }
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-            if (page == 0) DashboardPage(vm) else ShortcutsPage(vm)
+            when (page) {
+                0 -> DashboardPage(vm)
+                1 -> DrivePage()
+                else -> ShortcutsPage(vm)
+            }
         }
         PageDots(
             count = 2,

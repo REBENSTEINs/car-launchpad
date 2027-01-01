@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 
-package com.carlauncher.app
+package ro.rebensteins.carlaunchpad
 
 import android.content.Context
 import android.content.Intent

@@ -1,4 +1,4 @@
-package com.carlauncher.app
+package ro.rebensteins.carlaunchpad
 
 import android.app.Notification
 import android.app.NotificationChannel

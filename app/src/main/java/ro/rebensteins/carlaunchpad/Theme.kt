@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalFoundationApi::class)
 
-package com.carlauncher.app
+package ro.rebensteins.carlaunchpad
 
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.animateFloatAsState

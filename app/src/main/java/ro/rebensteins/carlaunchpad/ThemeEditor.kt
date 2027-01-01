@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
-package com.carlauncher.app
+package ro.rebensteins.carlaunchpad
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

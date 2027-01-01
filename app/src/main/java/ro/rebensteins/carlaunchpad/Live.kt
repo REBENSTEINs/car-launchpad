@@ -1,4 +1,4 @@
-package com.carlauncher.app
+package ro.rebensteins.carlaunchpad
 
 import android.content.Context
 import android.content.SharedPreferences

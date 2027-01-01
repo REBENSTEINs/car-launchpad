@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.carlauncher.app"
+    namespace = "ro.rebensteins.carlaunchpad"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.carlauncher.app"
+        applicationId = "ro.rebensteins.carlaunchpad"
         minSdk = 31
         targetSdk = 34
         versionCode = 1
